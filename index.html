@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KTM's AI News</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Inter", "Sora", Arial, sans-serif;
+      background: #000;
+      color: #fff;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem;
+      border-bottom: 1px solid #222;
+      background: #0a0a0a;
+    }
+    header h1 {
+      color: #ff0033;
+      margin: 0;
+      font-size: 1.5rem;
+    }
+    .controls input,
+    .controls select {
+      background: #111;
+      border: 1px solid #333;
+      color: #fff;
+      padding: 0.3rem 0.5rem;
+      border-radius: 6px;
+      margin-left: 0.5rem;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+      padding: 1rem;
+    }
+    .card {
+      background: #111;
+      border-radius: 12px;
+      padding: 1rem;
+      transition: background 0.2s;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
+    .card:hover {
+      background: #1a1a1a;
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      margin: 0 0 0.5rem;
+    }
+    .card p {
+      color: #bbb;
+      font-size: 0.9rem;
+      margin: 0;
+    }
+    footer {
+      padding: 1rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #777;
+      border-top: 1px solid #222;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>KTM's AI News</h1>
+    <div class="controls">
+      <input id="search" type="text" placeholder="Search AI news…" />
+      <select id="filter">
+        <option value="all">All</option>
+        <option value="cortex">Cortex AI</option>
+      </select>
+    </div>
+  </header>
+
+  <main id="articles"></main>
+  <footer id="lastUpdated"></footer>
+
+  <script>
+    const FEEDS = [
+      "https://www.wired.com/feed/tag/artificial-intelligence/latest/rss",
+      "https://www.theverge.com/rss/artificial-intelligence/index.xml",
+      "https://www.technologyreview.com/feed/",
+      "https://arstechnica.com/tag/artificial-intelligence/feed/",
+      "https://techcrunch.com/tag/ai/feed/",
+      "https://venturebeat.com/category/ai/feed/",
+      "https://www.zdnet.com/topic/artificial-intelligence/rss.xml",
+      "https://www.theregister.com/headlines.atom"
+    ];
+    let articles = [];
+    let lastUpdated = null;
+
+    async function fetchArticles() {
+      try {
+        const all = await Promise.all(
+          FEEDS.map(async (feed) => {
+            const url = "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(feed);
+            const res = await fetch(url);
+            const data = await res.json();
+            return (data.items || []).map((item) => ({
+              title: item.title,
+              link: item.link,
+              source: new URL(feed).hostname,
+              pubDate: new Date(item.pubDate),
+              description: item.description || ""
+            }));
+          })
+        );
+        articles = all.flat().sort((a, b) => b.pubDate - a.pubDate);
+        lastUpdated = new Date();
+        render();
+      } catch (e) {
+        console.error("Error fetching feeds", e);
+      }
+    }
+
+    function render() {
+      const query = document.getElementById("search").value.toLowerCase();
+      const filter = document.getElementById("filter").value;
+      const container = document.getElementById("articles");
+      container.innerHTML = "";
+
+      const filtered = articles.filter((a) => {
+        const matchQuery = a.title.toLowerCase().includes(query);
+        const matchFilter = filter === "all" || (filter === "cortex" && a.title.toLowerCase().includes("cortex"));
+        return matchQuery && matchFilter;
+      });
+
+      filtered.forEach((a) => {
+        const card = document.createElement("a");
+        card.href = a.link;
+        card.target = "_blank";
+        card.rel = "noopener noreferrer";
+        card.className = "card";
+
+        const title = document.createElement("h2");
+        title.textContent = a.title;
+        card.appendChild(title);
+
+        const meta = document.createElement("p");
+        meta.textContent = `${a.source} • ${a.pubDate.toLocaleString()}`;
+        card.appendChild(meta);
+
+        container.appendChild(card);
+      });
+
+      if (lastUpdated) {
+        document.getElementById("lastUpdated").textContent = "Updated " + lastUpdated.toLocaleTimeString();
+      }
+    }
+
+    document.getElementById("search").addEventListener("input", render);
+    document.getElementById("filter").addEventListener("change", render);
+
+    // Initial fetch
+    fetchArticles();
+    // Refresh every 30 minutes
+    setInterval(fetchArticles, 30 * 60 * 1000);
+  </script>
+</body>
+</html>
